@@ -13,12 +13,16 @@ st.set_page_config(page_title="GenAI E-Commerce Intelligence", page_icon="📊",
 
 load_dotenv()
 
+
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 @st.cache_resource
 def get_gemini_client():
-    api_key = os.getenv("GEMINI_API_KEY")
+    try:
+        api_key = st.secrets["GEMINI_API_KEY"]
+    except (KeyError, FileNotFoundError):
+        api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
         return None
