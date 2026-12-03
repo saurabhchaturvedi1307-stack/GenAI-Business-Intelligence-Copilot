@@ -162,10 +162,17 @@ if not cust.empty:
 tx["Status"] = "Completed"
 tx.loc[tx["InvoiceNo"].str.startswith("C"), "Status"] = "Cancelled"
 tx.loc[(tx["Quantity"] < 0) & (~tx["InvoiceNo"].str.startswith("C")), "Status"] = "Possible Return"
+# Apply order status filter using transaction-level data
 if status_filter != "All":
-    matching = tx.loc[tx["Status"] == status_filter, "InvoiceNo"].unique()
-    df = df[df["InvoiceNo"].isin(matching)] if status_filter == "Completed" else df.iloc[0:0]
+    df = tx[tx["Status"] == status_filter].copy()
 
+    # Calculate signed transaction value
+    df["Revenue"] = (df["Quantity"] * df["UnitPrice"]).abs()
+
+    # Add inferred product category
+    df["ProductCategory"] = df["Description"].apply(
+        category_from_description
+    )
 def compact(fig, height=190, legend=False):
     fig.update_layout(height=height, margin=dict(l=7,r=7,t=25,b=7),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
@@ -235,8 +242,14 @@ st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
 center, assistant = st.columns([3.85, 1.42], gap="small")
 with center:
     kpis = st.columns(5, gap="small")
+    if status_filter == "Cancelled":
+        revenue_title = "Cancelled Transaction Value"
+    elif status_filter == "Possible Return":
+        revenue_title = "Possible Return Value"
+    else:
+        revenue_title = "Total Revenue"
     cards = [
-        ("💰 Total Revenue", f"£{revenue:,.2f}", "#10b981"),
+       (f"💰 {revenue_title}", f"£{revenue:,.2f}", "#10b981"),
         ("🛒 Total Orders", f"{orders:,}", "#c084fc"),
         ("👥 Total Customers", f"{customers:,}", "#0ea5e9"),
         ("⬡ Total Products", f"{products:,}", "#f59e0b"),
